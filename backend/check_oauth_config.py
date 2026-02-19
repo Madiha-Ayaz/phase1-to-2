@@ -29,10 +29,10 @@ for var in required_vars:
 print()
 
 if missing_vars:
-    print(f"❌ Missing or default environment variables: {', '.join(missing_vars)}")
+    print(f"MISSING or default environment variables: {', '.join(missing_vars)}")
     print("Please update your .env file with proper values.")
 else:
-    print("✅ All required environment variables are set")
+    print("OK: All required environment variables are set")
 
 print()
 
@@ -60,14 +60,16 @@ print()
 print("=== Additional Checks ===")
 print(f"Frontend URL: {os.getenv('FRONTEND_URL', 'NOT SET')}")
 print(f"API URL (from frontend): {os.getenv('NEXT_PUBLIC_API_URL', 'NOT SET')}")
-print(f"Google Client ID: {os.getenv('GOOGLE_CLIENT_ID', 'NOT SET')[:20]}...")
+google_id = os.getenv('GOOGLE_CLIENT_ID', 'NOT SET')
+if google_id and google_id != 'NOT SET':
+    print(f"Google Client ID: {google_id[:20]}...")
 
 # Check if URLs are consistent
 frontend_url = os.getenv('FRONTEND_URL', 'http://localhost:3000')
 api_url = os.getenv('NEXT_PUBLIC_API_URL', 'http://localhost:8000')
 
 if backend_url != api_url:
-    print(f"⚠️  Backend URL ({backend_url}) doesn't match API URL ({api_url})")
+    print(f"WARNING: Backend URL ({backend_url}) doesn't match API URL ({api_url})")
     print("   This might cause issues with the authentication flow")
 else:
-    print("✅ Backend URL matches API URL")
+    print("OK: Backend URL matches API URL")

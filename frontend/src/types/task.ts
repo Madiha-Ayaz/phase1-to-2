@@ -1,5 +1,5 @@
 export interface Task {
-  id: string;
+  id: number;
   user_id: string;
   title: string;
   description?: string;
@@ -7,4 +7,5 @@ export interface Task {
   priority: 'low' | 'medium' | 'high';
   tags: string[];
   created_at: string;
+  updated_at?: string;
 }

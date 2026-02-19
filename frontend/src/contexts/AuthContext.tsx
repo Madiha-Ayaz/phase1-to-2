@@ -2,7 +2,6 @@
 
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { isAuthenticated, getAuthToken, removeAuthToken } from '@/lib/auth';
 
 interface AuthContextType {
   user: any;
@@ -17,46 +16,58 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [isClient, setIsClient] = useState(false);
   const router = useRouter();
 
   const checkAuthStatus = () => {
-    if (isAuthenticated()) {
-      const token = getAuthToken();
-      if (token) {
-        try {
-          const parts = token.split('.');
-          if (parts.length === 3) {
-            const payload = parts[1];
-            const decodedPayload = JSON.parse(atob(payload));
-            setUser({
-              id: decodedPayload.sub,
-              provider: decodedPayload.provider || 'email'
-            });
-          }
-        } catch (error) {
-          console.error('Token decode error:', error);
+    if (typeof window === 'undefined') return;
+    const token = localStorage.getItem('token');
+    if (token) {
+      try {
+        const parts = token.split('.');
+        if (parts.length === 3) {
+          const payload = parts[1];
+          const decodedPayload = JSON.parse(atob(payload));
+          setUser({
+            id: decodedPayload.sub,
+            provider: decodedPayload.provider || 'email'
+          });
         }
+      } catch (error) {
+        console.error('Token decode error:', error);
       }
-    } else {
-      setUser(null);
     }
     setLoading(false);
   };
 
   const login = (token: string) => {
+    if (typeof window === 'undefined') return;
     localStorage.setItem('token', token);
     checkAuthStatus();
   };
 
   const logout = () => {
-    removeAuthToken();
+    if (typeof window === 'undefined') return;
+    localStorage.removeItem('token');
+    localStorage.removeItem('authProvider');
     setUser(null);
     router.push('/login');
   };
 
   useEffect(() => {
-    checkAuthStatus();
+    setIsClient(true);
   }, []);
+
+  useEffect(() => {
+    if (isClient) {
+      checkAuthStatus();
+    }
+  }, [isClient]);
+
+  // Don't render children until client-side is ready
+  if (!isClient) {
+    return null;
+  }
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout, checkAuthStatus }}>

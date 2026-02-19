@@ -33,7 +33,7 @@ class User(SQLModel, table=True):
 class Task(SQLModel, table=True):
     __tablename__ = "task"  # Explicit lowercase table name for PostgreSQL
 
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    id: Optional[int] = Field(default=None, primary_key=True)
     user_id: uuid.UUID = Field(foreign_key="user.id", ondelete="CASCADE")
     title: str = Field(max_length=255, nullable=False)
     description: Optional[str] = Field(default=None, max_length=1000)
@@ -41,7 +41,7 @@ class Task(SQLModel, table=True):
     priority: PriorityEnum = Field(default=PriorityEnum.medium, sa_column=Column(SAEnum(PriorityEnum), nullable=False))
     # Fixed: Store tags as JSON (JSONB in PostgreSQL) – supports lists perfectly
     tags: Optional[List[str]] = Field(default_factory=list, sa_column=Column(JSON))
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: Optional[datetime] = Field(default_factory=datetime.utcnow)
     updated_at: Optional[datetime] = Field(default=None)
 
     # Relationship to user
@@ -87,7 +87,7 @@ class TaskUpdate(BaseModel):
 
 
 class TaskResponse(BaseModel):
-    id: uuid.UUID
+    id: int
     user_id: uuid.UUID
     title: str
     description: Optional[str]

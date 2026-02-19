@@ -2,28 +2,33 @@
 
 // Check if user is authenticated
 export const isAuthenticated = (): boolean => {
+  if (typeof window === 'undefined') return false;
   const token = localStorage.getItem('token');
   return !!token;
 };
 
 // Get the authentication token
 export const getAuthToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
   return localStorage.getItem('token');
 };
 
 // Set the authentication token
 export const setAuthToken = (token: string): void => {
+  if (typeof window === 'undefined') return;
   localStorage.setItem('token', token);
 };
 
 // Remove the authentication token (logout)
 export const removeAuthToken = (): void => {
+  if (typeof window === 'undefined') return;
   localStorage.removeItem('token');
   localStorage.removeItem('authProvider');
 };
 
 // Get the authentication provider
 export const getAuthProvider = (): string | null => {
+  if (typeof window === 'undefined') return null;
   return localStorage.getItem('authProvider');
 };
 

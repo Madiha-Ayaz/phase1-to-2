@@ -46,7 +46,11 @@ app = FastAPI(
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[""],  # In production, specify your frontend URL
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        os.getenv("FRONTEND_URL", "http://localhost:3000"),
+    ],  # In production, specify your frontend URL
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -358,15 +362,21 @@ async def google_auth_callback(code: str, session: Session = Depends(get_session
                 logger.error(f"No email in user info: {user_info}")
                 return RedirectResponse(url=f"{FRONTEND_URL}/auth/error?provider=google&error=no_email")
 
-        # Check if user exists
+        # Check if user exists by email (merge accounts)
         existing_user = session.exec(select(User).where(User.email == email)).first()
 
         if existing_user:
+            # Update existing user's provider and last login
             existing_user.last_login = datetime.utcnow()
+            if existing_user.provider != ProviderEnum.google:
+                # Keep the original provider but update last login
+                pass
             session.add(existing_user)
             session.commit()
             user = existing_user
+            logger.info(f"Updated existing user: {user.email}")
         else:
+            # Create new user
             user = User(
                 email=email,
                 provider=ProviderEnum.google,
@@ -376,6 +386,7 @@ async def google_auth_callback(code: str, session: Session = Depends(get_session
             session.add(user)
             session.commit()
             session.refresh(user)
+            logger.info(f"Created new Google user: {user.email}")
 
         # Create JWT token
         access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
@@ -497,15 +508,18 @@ async def github_auth_callback(code: str, session: Session = Depends(get_session
                 logger.error(f"Could not retrieve email from GitHub: {user_info}")
                 return RedirectResponse(url=f"{FRONTEND_URL}/auth/error?provider=github&error=no_email")
 
-        # Check if user exists
+        # Check if user exists by email (merge accounts)
         existing_user = session.exec(select(User).where(User.email == email)).first()
 
         if existing_user:
+            # Update existing user's last login
             existing_user.last_login = datetime.utcnow()
             session.add(existing_user)
             session.commit()
             user = existing_user
+            logger.info(f"Updated existing user: {user.email}")
         else:
+            # Create new user
             user = User(
                 email=email,
                 provider=ProviderEnum.github,
@@ -515,6 +529,7 @@ async def github_auth_callback(code: str, session: Session = Depends(get_session
             session.add(user)
             session.commit()
             session.refresh(user)
+            logger.info(f"Created new GitHub user: {user.email}")
 
         # Create JWT token
         access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
@@ -577,23 +592,39 @@ async def create_task(
     session: Session = Depends(get_session)
 ):
     """Create a new task"""
-    task = Task(
-        title=task_data.title,
-        description=task_data.description,
-        priority=task_data.priority.value if isinstance(task_data.priority, PriorityEnum) else task_data.priority,
-        tags=task_data.tags if task_data.tags else [],
-        user_id=current_user.id,
-        completed=False
-    )
-    session.add(task)
-    session.commit()
-    session.refresh(task)
-    return task
+    try:
+        logger.info(f"Creating task for user {current_user.id}: {task_data.title}")
+        logger.info(f"Task data: title={task_data.title}, description={task_data.description}, priority={task_data.priority}")
+        
+        task = Task(
+            title=task_data.title,
+            description=task_data.description,
+            priority=task_data.priority.value if isinstance(task_data.priority, PriorityEnum) else task_data.priority,
+            tags=task_data.tags if task_data.tags else [],
+            user_id=current_user.id,
+            completed=False
+        )
+        
+        logger.info(f"Task object created: {task}")
+        
+        session.add(task)
+        session.commit()
+        session.refresh(task)
+        
+        logger.info(f"Task created successfully with ID: {task.id}")
+        return task
+    except Exception as e:
+        logger.error(f"Failed to create task: {str(e)}")
+        logger.exception("Full traceback:")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to create task: {str(e)}"
+        )
 
 
 @app.get("/api/tasks/{task_id}", response_model=TaskResponse)
 async def get_task(
-    task_id: uuid.UUID,
+    task_id: int,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session)
 ):
@@ -617,7 +648,7 @@ async def get_task(
 
 @app.put("/api/tasks/{task_id}", response_model=TaskResponse)
 async def update_task(
-    task_id: uuid.UUID,
+    task_id: int,
     task_data: TaskUpdate,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session)
@@ -652,7 +683,7 @@ async def update_task(
 
 @app.delete("/api/tasks/{task_id}", status_code=status.HTTP_200_OK)
 async def delete_task(
-    task_id: uuid.UUID,
+    task_id: int,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session)
 ):
@@ -673,12 +704,12 @@ async def delete_task(
 
     session.delete(task)
     session.commit()
-    return {"message": "Task deleted successfully", "task_id": str(task_id)}
+    return {"message": "Task deleted successfully", "task_id": task_id}
 
 
 @app.patch("/api/tasks/{task_id}/complete", response_model=TaskResponse)
 async def toggle_task_completion(
-    task_id: uuid.UUID,
+    task_id: int,
     current_user: User = Depends(get_current_user),
     session: Session = Depends(get_session)
 ):

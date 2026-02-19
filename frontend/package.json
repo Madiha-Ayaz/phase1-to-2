@@ -1,7 +1,8 @@
 {
-  "name": "todo-frontend",
-  "version": "0.1.0",
+  "name": "phase-1-2-hackathon-todo-app-main",
+  "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
